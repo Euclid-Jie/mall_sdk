@@ -3,11 +3,48 @@
 
 import abc
 import hashlib
+import threading
 import time
 import urllib.parse
 
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+
+#: (connect, read) 秒；批量拉净值时避免个别请求无限挂起。
+DEFAULT_TIMEOUT = (10, 120)
+
+_SESSION_STATE = threading.local()
+
+
+def get_session() -> requests.Session:
+    """返回当前线程的 keep-alive 会话。
+
+    ``requests.get`` 每次调用都会新建连接（TCP + TLS），而按产品逐只拉净值时
+    这层开销能占到单次请求的一半以上。这里按线程复用带连接池的 Session：
+    既拿到 keep-alive，又不会把同一连接同时交给多个线程。
+    """
+    session = getattr(_SESSION_STATE, 'session', None)
+    if session is None:
+        session = requests.Session()
+        adapter = HTTPAdapter(
+            pool_connections=8,
+            pool_maxsize=8,
+            max_retries=Retry(
+                total=2,
+                connect=2,
+                read=0,
+                backoff_factor=0.3,
+                status_forcelist=(502, 503, 504),
+                allowed_methods=frozenset({'GET'}),
+            ),
+        )
+        session.mount('https://', adapter)
+        session.mount('http://', adapter)
+        _SESSION_STATE.session = session
+    return session
 
 
 class BaseRequest(abc.ABC):
@@ -19,6 +56,7 @@ class BaseRequest(abc.ABC):
     _filterer = None
     _sign_params = True
     _url_concat_sign = False
+    _timeout = DEFAULT_TIMEOUT
 
     def __init__(self, appid, appkey, gateway=None):
         self.set_gateway(gateway) \
@@ -112,7 +150,8 @@ class BaseRequest(abc.ABC):
         return self
 
     def _http_get(self, url, params=None, **kwargs):
-        resp = requests.get(url, params=params, **kwargs)
+        kwargs.setdefault('timeout', self._timeout)
+        resp = get_session().get(url, params=params, **kwargs)
         if resp.status_code != 200:
             self._debug_info = {
                 'error_code': resp.status_code,
@@ -137,7 +176,8 @@ class BaseRequest(abc.ABC):
         return res['data']
 
     def _http_post(self, url, json=None, **kwargs):
-        resp = requests.post(url, json=json, **kwargs)
+        kwargs.setdefault('timeout', self._timeout)
+        resp = get_session().post(url, json=json, **kwargs)
         if resp.status_code != 200:
             self._debug_info = {
                 'error_code': resp.status_code,
