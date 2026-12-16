@@ -46,7 +46,7 @@ class UpdateNavTest(unittest.TestCase):
             data["产品名称"] = names
         return pd.DataFrame(data)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_returns_all_successful_chunk_results(self, post):
         first = {"error_code": 0, "msg": "", "data": {"fail": [], "success": ["基金1"]}}
         second = {"error_code": 0, "msg": "", "data": {"fail": [], "success": ["基金1"]}}
@@ -59,7 +59,7 @@ class UpdateNavTest(unittest.TestCase):
         self.assertTrue(report.skipped.empty)
         self.assertEqual(post.call_count, 2)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_attributes_rejects_by_product_name_without_extra_requests(self, post):
         """平台回的是产品名：规范化后能在本地对上代码，就不该重传（保持 1 次请求）。"""
         post.return_value = make_response(
@@ -88,7 +88,7 @@ class UpdateNavTest(unittest.TestCase):
             report.skipped["拒收原因"].tolist(), ["非交易日，无法上传净值"]
         )
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_attributes_glued_share_class_name(self, post):
         """实测例子：平台「凯丰凌风2号量化CTAB类」 vs 表内「…（B类份额）」，也要能对。"""
         post.return_value = make_response(
@@ -113,7 +113,7 @@ class UpdateNavTest(unittest.TestCase):
         self.assertEqual(post.call_count, 1)
         self.assertEqual(report.skipped["产品代码"].tolist(), ["BQG99B"])
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_raises_for_attributed_unexpected_reject_reason(self, post):
         """已归因但原因不在 skip_reasons（如代码不存在）→ 直接报错，且不重传。"""
         post.return_value = make_response(
@@ -138,7 +138,7 @@ class UpdateNavTest(unittest.TestCase):
 
         self.assertEqual(post.call_count, 1)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_attributed_batch_with_any_non_skip_reason_aborts(self, post):
         """同批里只要有一个已归因的非 skip 原因，就不能部分静默跳过、也不能重传。"""
         post.return_value = make_response(
@@ -180,7 +180,7 @@ class UpdateNavTest(unittest.TestCase):
             FOF99Api._normalize_name("微观博易-黎夏指增八号一期"),
         )
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_raises_when_reject_names_cannot_be_attributed(self, post):
         """没有产品名列（无法归因）且 isolate_failed=False → 直接报错，不多花请求。"""
         post.return_value = make_response(
@@ -196,7 +196,7 @@ class UpdateNavTest(unittest.TestCase):
 
         self.assertEqual(post.call_count, 1)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_empty_input_returns_empty_report_without_request(self, post):
         """没有待上传数据是正常状态，不该报错、也不该发请求。"""
         empty = pd.DataFrame(
@@ -215,7 +215,7 @@ class UpdateNavTest(unittest.TestCase):
         self.assertTrue(report.skipped.empty)
         post.assert_not_called()
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_raises_as_soon_as_any_chunk_fails(self, post):
         success = {"error_code": 0, "msg": "", "data": {"fail": [], "success": ["基金1"]}}
         failure = {"error_code": 1, "msg": "基金：BTE26B不存在;", "data": None}
@@ -231,7 +231,7 @@ class UpdateNavTest(unittest.TestCase):
 
         self.assertEqual(post.call_count, 2)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_skips_non_trading_day_products_reported_by_api(self, post):
         """整批被拒时逐产品重传，只把命中「非交易日」的产品计入 skipped。"""
         batch_fail = {
@@ -271,7 +271,7 @@ class UpdateNavTest(unittest.TestCase):
         )
         self.assertEqual(post.call_count, 3)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_skips_single_product_reject_with_error_code(self, post):
         """实测形态：单产品拒收回 error_code=10001 + data=null，也要能归因并跳过。"""
         batch_fail = {
@@ -307,7 +307,7 @@ class UpdateNavTest(unittest.TestCase):
             report.skipped["拒收原因"].tolist(), ["非交易日，无法上传净值"]
         )
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_batch_error_code_with_product_reason_goes_to_isolation(self, post):
         """整批回 error_code 非 0 但 msg 是「产品名:原因」→ 仍要进入逐产品定位。"""
         batch_reject = {
@@ -327,7 +327,7 @@ class UpdateNavTest(unittest.TestCase):
         self.assertTrue(report.uploaded.empty)
         self.assertEqual(len(report.skipped), 2)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_raises_for_unexpected_reject_reason(self, post):
         """原因不在 skip_reasons 里（如代码不存在）必须报错，不能静静吞掉。"""
         batch_fail = {
@@ -358,7 +358,7 @@ class UpdateNavTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "CODE2: 代码不存在"):
             self.api.update_nav_to_FOF99(nav_data, isolate_failed=True)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_extra_skip_reason_can_be_configured(self, post):
         """传 skip_reasons=("非交易日", "净值数据为空") 可一并剔掉空数据类拒收。"""
         batch_fail = {
@@ -383,7 +383,7 @@ class UpdateNavTest(unittest.TestCase):
         self.assertTrue(report.uploaded.empty)
         self.assertEqual(len(report.skipped), 1)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_isolate_failed_false_keeps_old_behaviour(self, post):
         post.return_value = make_response(
             {
@@ -398,7 +398,7 @@ class UpdateNavTest(unittest.TestCase):
 
         self.assertEqual(post.call_count, 1)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_raises_when_response_contains_failed_funds(self, post):
         post.return_value = make_response(
             {
@@ -438,7 +438,7 @@ class UpdateNavProgressTest(unittest.TestCase):
             }
         )
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_on_chunk_fires_for_each_chunk_before_failure(self, post):
         """第 2 批有产品被非预期拒收，第 1 批的进度绝不能丢。"""
         ok = {"error_code": 0, "msg": "", "data": {"fail": [], "success": ["A"]}}
@@ -471,7 +471,7 @@ class UpdateNavProgressTest(unittest.TestCase):
         self.assertIn("净值日期不能早于基金成立日期", str(ctx.exception))
         self.assertEqual(post.call_count, 2)
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_unattributable_fail_name_falls_back_to_success_names(self, post):
         """fail 里的名字对不上表，但 success 能对上 → 仍零重传，且只标记平台确认的行。"""
         post.return_value = make_response(
@@ -506,7 +506,7 @@ class UpdateNavProgressTest(unittest.TestCase):
             ["平台拒收（原因未能归因）"],
         )
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_partial_failure_still_uploads_remaining_chunks(self, post):
         """一个产品被拒不该让后面所有批都传不上去（否则每轮都卡在同一处）。"""
         first = {
@@ -540,7 +540,7 @@ class UpdateNavProgressTest(unittest.TestCase):
         self.assertEqual(self.marked[1][0], ["CODE3"])
         self.assertEqual(ctx.exception.report.failed["产品代码"].tolist(), ["CODEBAD"])
 
-    @patch("mall_sdk.FOF99Api.requests.post")
+    @patch("mall_sdk.FOF99Api.requests.Session.post")
     def test_hard_error_keeps_previous_chunks_progress(self, post):
         """硬失败（签名/代码不存在）仍立即报错，但前面批次的进度已经回调过。"""
         ok = {"error_code": 0, "msg": "", "data": {"fail": [], "success": ["A"]}}
@@ -561,7 +561,7 @@ class CompanyInfoTest(unittest.TestCase):
     def setUp(self):
         self.api = FOF99Api("appid", "appkey", token="web-token")
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_returns_company_row_with_browser_user_agent(self, get):
         get.return_value = make_response(
             {"error_code": 0, "msg": "", "data": {"list": [COMPANY_ROW], "total": 1}}
@@ -577,14 +577,14 @@ class CompanyInfoTest(unittest.TestCase):
         self.assertTrue(request.kwargs["headers"]["User-Agent"].startswith("Mozilla/5.0"))
         self.assertEqual(request.kwargs["timeout"], 30)
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_null_data_is_reported_as_request_failure_not_token_only(self, get):
         get.return_value = make_response({"error_code": 0, "msg": "", "data": None})
 
         with self.assertRaisesRegex(FOF99ApiError, "data=null"):
             self.api.get_company_info_from_code("P1002305")
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_auth_error_reports_error_code(self, get):
         get.return_value = make_response(
             {"error_code": -4, "msg": "token check fail", "data": None}
@@ -593,7 +593,7 @@ class CompanyInfoTest(unittest.TestCase):
         with self.assertRaisesRegex(FOF99ApiError, "error_code=-4"):
             self.api.get_company_info_from_code("P1002305")
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_falls_back_to_cancelled_managers(self, get):
         cancelled = dict(COMPANY_ROW, register_code="P1010118", cancel_date="2025-12-12")
         get.side_effect = [
@@ -611,7 +611,7 @@ class CompanyInfoTest(unittest.TestCase):
             ["1", "-1"],
         )
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_raises_not_found_when_both_queries_are_empty(self, get):
         get.return_value = make_response(
             {"error_code": 0, "msg": "", "data": {"list": [], "total": 0}}
@@ -620,7 +620,7 @@ class CompanyInfoTest(unittest.TestCase):
         with self.assertRaises(FOF99CompanyNotFound):
             self.api.get_company_info_from_code("ZZZZZZZZ")
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_prefers_exact_register_code_match(self, get):
         other = dict(COMPANY_ROW, register_code="P1002306", name_short="上海高毅资管二号")
         get.return_value = make_response(
@@ -631,7 +631,7 @@ class CompanyInfoTest(unittest.TestCase):
 
         self.assertEqual(info["register_code"], "P1002305")
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_unmatched_company_rows_are_not_returned_as_target(self, get):
         other = dict(COMPANY_ROW, register_code="P1002306", name_short="其他管理人")
         get.return_value = make_response(
@@ -646,7 +646,7 @@ class CompanyInfoTest(unittest.TestCase):
             ["1", "-1"],
         )
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_search_fund_includes_token_query_parameter(self, get):
         get.return_value = make_response({"error_code": 0, "msg": "", "data": []})
 
@@ -657,7 +657,7 @@ class CompanyInfoTest(unittest.TestCase):
             {"token": "web-token", "keyValue": "高毅"},
         )
 
-    @patch("mall_sdk.FOF99Api.requests.get")
+    @patch("mall_sdk.FOF99Api.requests.Session.get")
     def test_search_fund_rejects_null_data(self, get):
         get.return_value = make_response({"error_code": 0, "msg": "", "data": None})
 
