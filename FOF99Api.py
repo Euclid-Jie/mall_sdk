@@ -16,7 +16,7 @@ try:
         FundMultiPrice,
         CompanyInfo,
     )
-    from .scraper import get_fof99_web_token
+    from .scraper import fof99_hub, get_fof99_web_token
 except ImportError:
     from fof99 import (
         PersonalFundPrice,
@@ -28,7 +28,7 @@ except ImportError:
         FundMultiPrice,
         CompanyInfo,
     )
-    from scraper import get_fof99_web_token
+    from scraper import fof99_hub, get_fof99_web_token
 
 
 # 拒收原因中命中这些关键词时，视为「预期内的拒收」（数据不上传，但不算失败）
@@ -98,11 +98,7 @@ class FOF99CompanyNotFound(FOF99ApiError):
 class FOF99Api:
     WEB_API_BASE = "https://api.huofuniu.com"
     WEB_BASE_URL = "https://mp.fof99.com"
-    WEB_USER_AGENT = (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/126.0 Safari/537.36"
-    )
+    WEB_USER_AGENT = fof99_hub.USER_AGENT
 
     def __init__(
         self,
@@ -120,10 +116,7 @@ class FOF99Api:
         self._session = requests.Session()
 
     def _get_web_token(self) -> str:
-        token = self.token or get_fof99_web_token()
-        if not token:
-            raise ValueError("请在 FOF99Api(token=...) 或 .env 中配置 FOF99_WEB_TOKEN")
-        return token
+        return self.token or get_fof99_web_token()
 
     def _web_headers(self, referer: str = "/") -> dict:
         """构造 api.huofuniu.com 网页接口的请求头。
@@ -161,7 +154,7 @@ class FOF99Api:
         if error_code != 0:
             raise FOF99ApiError(
                 f"{action}失败: error_code={error_code}, msg={payload.get('msg')!r}"
-                "；error_code=-4 表示 token 缺失或失效，请更新 FOF99_WEB_TOKEN"
+                "；鉴权失败请在本机 FOF99 Token Hub 体检"
             )
         return payload
     @staticmethod
@@ -185,14 +178,15 @@ class FOF99Api:
         """
         fid = self._parse_fund_view_id(fid_or_url)
         url = f"{self.WEB_API_BASE}/newgoapi/funds/analyze"
+        headers = self._web_headers(f"/fund/view/{fid}")
         res = self._session.get(
             url,
             params={
-                "token": self._get_web_token(),
+                "token": headers["access-token"],
                 "id": fid,
                 "url": "",
             },
-            headers=self._web_headers(f"/fund/view/{fid}"),
+            headers=headers,
             timeout=self.timeout,
         )
         payload = self._parse_web_payload(res, "获取基金基本信息")
@@ -839,10 +833,11 @@ class FOF99Api:
         return company
 
     def _find_company(self, key_value: str, active: str) -> dict | None:
+        headers = self._web_headers(f"/company/index?keyValue={key_value}")
         res = self._session.get(
             f"{self.WEB_API_BASE}/newgoapi/company/advancedlist",
             params={
-                "token": self._get_web_token(),
+                "token": headers["access-token"],
                 "keyValue": key_value,
                 "member_type": "不限",
                 "fund_num": "-1",
@@ -857,7 +852,7 @@ class FOF99Api:
                 "order": "1",
                 "isReport": "0",
             },
-            headers=self._web_headers(f"/company/index?keyValue={key_value}"),
+            headers=headers,
             timeout=self.timeout,
         )
         payload = self._parse_web_payload(res, f"查询管理人 {key_value}")
@@ -896,10 +891,11 @@ class FOF99Api:
         return None
 
     def search_fund(self, keyword: str) -> list:
+        headers = self._web_headers("/fund/index")
         res = self._session.get(
             f"{self.WEB_API_BASE}/newgoapi/fund/global/search",
-            params={"token": self._get_web_token(), "keyValue": keyword},
-            headers=self._web_headers("/fund/index"),
+            params={"token": headers["access-token"], "keyValue": keyword},
+            headers=headers,
             timeout=self.timeout,
         )
         payload = self._parse_web_payload(res, f"搜索基金 {keyword}")

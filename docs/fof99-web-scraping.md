@@ -8,7 +8,7 @@
 
 官方 SDK 有调用次数限制，或者需要抓取网页详情页已经展示的净值表时，可以使用本方法。
 
-该方法不需要每次打开浏览器，但需要有效的 FOF99 网页登录 token。token 默认从环境变量或项目根目录 `.env` 读取。
+该方法不需要每次打开浏览器，但需要有效的 FOF99 网页登录 token。token 默认从本机 FOF99 Token Hub 获取。
 
 ## 已验证页面
 
@@ -76,19 +76,15 @@ pc  -> change_pct      涨跌幅
 
 ## Token 配置
 
-推荐在项目根目录 `.env` 中配置：
-
-```dotenv
-FOF99_WEB_TOKEN = your-web-token
-```
+默认向本机 FOF99 Token Hub（`http://127.0.0.1:18799`）获取当前 token，
+调用方记为宿主仓库名（独立使用 SDK 时记为 `mall_sdk`）；不再读取 `.env` 或环境变量。
 
 读取顺序：
 
-1. 显式传入 `FOF99WebScraper(token=...)`
-2. 环境变量 `FOF99_WEB_TOKEN`
-3. 项目根目录 `.env`
+1. 显式传入 `FOF99WebScraper(token=...)` / `FOF99Api(token=...)`（特殊任务或测试）
+2. 本机 FOF99 Token Hub（`FOF99_HUB_URL` 仅允许回环地址）
 
-`.env` 已加入 `.gitignore`，不要提交。
+请保持 token 与 Hub 登录时的浏览器 UA 一致；SDK 统一使用 `fof99_hub.USER_AGENT`。
 
 ## Python 用法
 

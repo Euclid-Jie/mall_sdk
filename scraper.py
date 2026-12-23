@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import ceil
-import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -21,31 +20,18 @@ class FOF99ScrapeError(RuntimeError):
     """Raised when a FOF99 web endpoint request fails."""
 
 
-def load_dotenv_value(
-    key: str, env_path: str | Path = ".env", encoding: str = "utf-8"
-) -> Optional[str]:
-    """Read a single key from a simple .env file without extra dependencies."""
-    path = Path(env_path)
-    if not path.is_absolute():
-        path = Path(__file__).resolve().parent / path
-    if not path.exists():
-        return None
+if __package__:
+    from . import fof99_hub
+else:  # standalone SDK / examples
+    import fof99_hub
 
-    for line in path.read_text(encoding=encoding).splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        if name.strip() == key:
-            return value.strip().strip("\"'")
-    return None
+_SDK = Path(__file__).resolve().parent
+_REPO = _SDK.parent.name if (_SDK.parent / ".gitmodules").is_file() else "mall_sdk"
 
 
-def get_fof99_web_token(env_path: str | Path = ".env") -> Optional[str]:
-    """Return FOF99 web token from environment or project .env."""
-    return os.getenv("FOF99_WEB_TOKEN") or load_dotenv_value(
-        "FOF99_WEB_TOKEN", env_path=env_path
-    )
+def get_fof99_web_token(env_path: str | Path | None = None) -> str:
+    """Get the current token from localhost. Legacy env_path is ignored."""
+    return fof99_hub.request(_REPO)["token"]
 
 
 @dataclass
@@ -61,7 +47,7 @@ class FOF99WebScraper:
         if self.token is None:
             self.token = get_fof99_web_token()
         if not self.token:
-            raise ValueError("token is required; set FOF99_WEB_TOKEN in .env")
+            raise ValueError("empty FOF99 token")
         self.base_url = self.base_url.rstrip("/")
         if self.session is None:
             self.session = requests.Session()
@@ -70,11 +56,7 @@ class FOF99WebScraper:
                 "Accept": "application/json, text/plain, */*",
                 "Origin": "https://mp.fof99.com",
                 "Referer": "https://mp.fof99.com/",
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/126.0 Safari/537.36"
-                ),
+                "User-Agent": fof99_hub.USER_AGENT,
             }
         )
 

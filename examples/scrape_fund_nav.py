@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument(
         "--token",
         default=None,
-        help="FOF99 web token. Defaults to FOF99_WEB_TOKEN from env or .env.",
+        help="Optional token override; by default fetched from local FOF99 Token Hub.",
     )
     parser.add_argument("--page-size", type=int, default=500)
     parser.add_argument(

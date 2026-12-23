@@ -19,8 +19,8 @@
    - 只有用户明确要求升级或修补 SDK 本身时，才修改 `fof99/`。
 
 2. 不要提交密钥。
-   - `.env` 存放本地 token，已加入 `.gitignore`。
-   - 网页 token 变量名为 `FOF99_WEB_TOKEN`。
+   - 网页 token 默认由本机 `fof99-token-hub` 提供，SDK 不再读取 `.env` / 环境变量。
+   - `.env` 不参与网页 token 获取；不要新增旧的 token 变量名或直接登录逻辑。
    - 代码和文档中的 token 示例必须使用占位符。
 
 3. 保持 Windows / PowerShell 兼容。
@@ -77,15 +77,10 @@ Remove-Item Env:\PYTHONDONTWRITEBYTECODE
 
 `scraper.py` 的 token 读取顺序：
 
-1. 显式传入 `FOF99WebScraper(token=...)`
-2. 环境变量 `FOF99_WEB_TOKEN`
-3. 项目根目录 `.env`
+1. 显式传入 `FOF99WebScraper(token=...)` / `FOF99Api(token=...)`（覆盖）
+2. 本机 FOF99 Token Hub（`fof99_hub.py`，只用回环 HTTP）
 
-`.env` 支持以下格式：
-
-```dotenv
-FOF99_WEB_TOKEN = your-web-token
-```
+调用方应随仓库副本使用，面板按宿主仓库名记录。UA 统一使用 `fof99_hub.USER_AGENT`。
 
 净值接口字段映射：
 

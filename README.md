@@ -43,17 +43,9 @@ pandas
 
 ## 配置
 
-网页抓取能力默认从项目根目录 `.env` 读取 token：
-
-```dotenv
-FOF99_WEB_TOKEN = your-web-token
-```
-
-`.env` 已加入 `.gitignore`，不要提交到远程仓库。也可以通过系统环境变量覆盖：
-
-```powershell
-$env:FOF99_WEB_TOKEN = "your-web-token"
-```
+网页 token 默认从本机 FOF99 Token Hub（`http://127.0.0.1:18799`）获取，
+不再从 `.env` 或环境变量读取；服务需在本机运行。调用方通过所在仓库名记录到 Hub 面板。
+显式传入 `token=...` 仍可作为特殊任务/测试的覆盖入口。
 
 官方 SDK 仍然使用 `appid/appkey`，调用时传给 `FOF99Api`：
 
@@ -173,7 +165,7 @@ https://mp.fof99.com/fund/view/1efcf35e914e1b54
 ```python
 from scraper import FOF99WebScraper
 
-scraper = FOF99WebScraper()  # 自动读取 .env 中的 FOF99_WEB_TOKEN
+scraper = FOF99WebScraper()  # 自动从本机 FOF99 Token Hub 获取当前 token
 df = scraper.get_fund_nav("1efcf35e914e1b54")
 print(df.head())
 ```
@@ -218,7 +210,7 @@ insert_date     接口记录插入时间
 
 - `fof99/` 是供应商 SDK 目录，除非明确升级 SDK，否则不要在这里做项目自定义改动。
 - 项目自有能力放在根目录模块或 `docs/`、`examples/` 下。
-- 密钥和 token 只放在 `.env` 或环境变量中，不写入代码、文档示例或提交记录。
+- 官方 API 密钥等其它凭据只放在 `.env` 或环境变量中；网页 token 由本机 Token Hub 管理，均不得写入代码、文档示例或提交记录。
 - 修改代码后至少运行语法检查：
 
 ```powershell
